@@ -1,0 +1,35 @@
+import ccxt
+import pandas as pd
+import ta
+import time
+
+# Connexion à l'exchange (lecture seule)
+exchange = ccxt.binance()
+
+symbol = "BTC/USDT"
+timeframe = "1m"
+limit = 100
+
+def get_data():
+    candles = exchange.fetch_ohlcv(symbol, timeframe, limit=limit)
+    df = pd.DataFrame(candles, columns=["time", "open", "high", "low", "close", "volume"])
+    df["time"] = pd.to_datetime(df["time"], unit="ms")
+    return df
+
+def apply_strategy(df):
+    df["ma_fast"] = ta.trend.sma_indicator(df["close"], window=10)
+    df["ma_slow"] = ta.trend.sma_indicator(df["close"], window=30)
+
+    if df["ma_fast"].iloc[-1] > df["ma_slow"].iloc[-1]:
+        return "buy"
+    elif df["ma_fast"].iloc[-1] < df["ma_slow"].iloc[-1]:
+        return "sell"
+    return "hold"
+
+while True:
+    df = get_data()
+    signal = apply_strategy(df)
+
+    print(f"{df['time'].iloc[-1]} → Signal : {signal}")
+
+    time.sleep(60)
